@@ -86,11 +86,17 @@ namespace NocheDeAnimas
     }
 
     // ───────── Frutas del mercado: revientan de un tiro ─────────
+    // Lo que revienta de un tiro (fruta) o de varios (huacales, macetas): salpica pulpa, astillas o pétalos
     public class NAFruta : MonoBehaviour
     {
         public static readonly List<NAFruta> Todas = new List<NAFruta>();
         public Color color, pulpa;
+        public int vida = 1, puntos = 5;
+        public string sonido = "escupitajo";
+        public float tamSplash = 1f;
         bool rota;
+        float sacudida;
+        Vector3 escala0;
 
         public static NAFruta Crear(Transform padre, Vector3 pos, float tam, Color color, Color pulpa)
         {
@@ -102,22 +108,62 @@ namespace NocheDeAnimas
             return f;
         }
 
+        // Rompible con el modelo de Meshy (o una caja de color si falta): se apoya en el suelo y mide 'alto'
+        public static NAFruta Rompible(Transform padre, Vector3 pos, float rotY, string modelo, float alto, float ancho,
+            Color astillas, Color relleno, int vida, string sonido)
+        {
+            var g = new GameObject("Rompible_" + modelo); g.transform.SetParent(padre, false);
+            g.transform.localPosition = pos; g.transform.localRotation = Quaternion.Euler(0, rotY, 0);
+            var m = NAModelos.Instanciar(modelo, g.transform, alto, ancho);
+            Vector3 tam = new Vector3(ancho, alto, ancho);
+            if (m) { var b = NAModelos.Limites(m, g.transform); tam = b.size; }
+            else NAMat.Pieza(PrimitiveType.Cube, g.transform, Vector3.up * alto / 2f, tam, astillas);
+            var col = g.AddComponent<BoxCollider>(); col.size = tam; col.center = Vector3.up * tam.y / 2f;
+            var f = g.AddComponent<NAFruta>();
+            f.color = astillas; f.pulpa = relleno; f.vida = vida; f.puntos = 10; f.sonido = sonido; f.tamSplash = 1.4f;
+            Todas.Add(f);
+            return f;
+        }
+
+        void Awake() => escala0 = transform.localScale;
         void OnDestroy() => Todas.Remove(this);
 
+        void Update()
+        {
+            if (sacudida <= 0f) return;
+            sacudida = Mathf.MoveTowards(sacudida, 0f, Time.deltaTime * 5f);
+            transform.localScale = escala0 * (1f + Mathf.Sin(sacudida * 30f) * 0.06f * sacudida);
+        }
+
+        // Un tiro: resta vida; al llegar a cero revienta
         public void Reventar()
         {
             if (rota) return;
+            if (--vida > 0)
+            {
+                sacudida = 1f;
+                NASonido.Sonar("golpe", transform.position, 0.5f, Random.Range(1.2f, 1.5f));
+                NASplash.En(transform.position + Vector3.up * 0.3f, color, 3, 1.5f * tamSplash, 0.4f);
+                return;
+            }
+            Romper();
+        }
+
+        public void Romper()
+        {
+            if (rota) return;
             rota = true;
-            NASonido.Sonar("escupitajo", transform.position, 0.8f, Random.Range(1.1f, 1.5f));
-            NASplash.En(transform.position, pulpa, 9, 3.5f, 0f);
-            NASplash.En(transform.position, color, 4, 2.5f, 0.55f);
-            NAPuntos.Sumar(5);
+            var centro = transform.position + Vector3.up * 0.25f * tamSplash;
+            NASonido.Sonar(sonido, centro, 0.8f, Random.Range(1.1f, 1.5f));
+            NASplash.En(centro, pulpa, Mathf.RoundToInt(9 * tamSplash), 3.5f * tamSplash, 0f);
+            NASplash.En(centro, color, Mathf.RoundToInt(4 * tamSplash * tamSplash), 2.5f * tamSplash, 0.55f);
+            NAPuntos.Sumar(puntos);
             Destroy(gameObject);
         }
 
         public static void Explosion(Vector3 centro, float radio)
         {
-            foreach (var f in new List<NAFruta>(Todas)) if (f && Vector3.Distance(f.transform.position, centro) <= radio) f.Reventar();
+            foreach (var f in new List<NAFruta>(Todas)) if (f && Vector3.Distance(f.transform.position, centro) <= radio) f.Romper();
         }
     }
 

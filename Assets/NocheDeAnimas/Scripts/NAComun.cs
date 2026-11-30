@@ -187,7 +187,7 @@ namespace NocheDeAnimas
     }
 
     // ───────────────────────── Zombies ─────────────────────────
-    public enum TipoZombie { Caminante, Corredor, Escupidor, Compadre, Planidera, Cuetero, Sacristan }
+    public enum TipoZombie { Caminante, Corredor, Escupidor, Compadre, Planidera, Cuetero, Sacristan, Perro }
 
     // ───────────────────────── Configuración de cada nivel ─────────────────────────
     // Las oleadas son infinitas: cada una trae más zombies, más tipos y más vida, hasta que escapas.

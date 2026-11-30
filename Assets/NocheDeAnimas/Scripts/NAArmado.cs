@@ -190,11 +190,14 @@ namespace NocheDeAnimas
             var g = new GameObject("MesaDeArmado"); g.transform.position = pos;
             var t = g.transform;
             var madera = NAMat.Hex("#6b4226");
-            NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.9f, 0), new Vector3(2.0f, 0.1f, 1.0f), madera);
-            for (int i = 0; i < 4; i++) NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(i % 2 == 0 ? -0.9f : 0.9f, 0.45f, i < 2 ? -0.42f : 0.42f), new Vector3(0.1f, 0.9f, 0.1f), madera);
-            NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(-0.5f, 1.0f, 0.1f), new Vector3(0.35f, 0.1f, 0.2f), NAMat.Hex("#555b60")); // tornillo de banco
-            NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0.3f, 0.97f, -0.1f), new Vector3(0.5f, 0.04f, 0.08f), NAMat.Hex("#9aa0a6")); // segueta
-            NAMat.Pieza(PrimitiveType.Cylinder, t, new Vector3(0.7f, 1.0f, 0.2f), new Vector3(0.18f, 0.06f, 0.18f), NAMat.Hex("#c0c0c0")); // cinta
+            if (!NAModelos.Huella("mesa_armado", t, 2.0f, 1.0f, 1.4f))
+            {
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.9f, 0), new Vector3(2.0f, 0.1f, 1.0f), madera);
+                for (int i = 0; i < 4; i++) NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(i % 2 == 0 ? -0.9f : 0.9f, 0.45f, i < 2 ? -0.42f : 0.42f), new Vector3(0.1f, 0.9f, 0.1f), madera);
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(-0.5f, 1.0f, 0.1f), new Vector3(0.35f, 0.1f, 0.2f), NAMat.Hex("#555b60")); // tornillo de banco
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0.3f, 0.97f, -0.1f), new Vector3(0.5f, 0.04f, 0.08f), NAMat.Hex("#9aa0a6")); // segueta
+                NAMat.Pieza(PrimitiveType.Cylinder, t, new Vector3(0.7f, 1.0f, 0.2f), new Vector3(0.18f, 0.06f, 0.18f), NAMat.Hex("#c0c0c0")); // cinta
+            }
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 1.9f, 0.45f), new Vector3(1.8f, 0.5f, 0.05f), NAMat.Hex("#2d2d2d")); // letrero
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 1.9f, 0.42f), new Vector3(1.5f, 0.12f, 0.02f), NAMat.Hex("#ff9f1c"), default, 2f);
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(-0.85f, 1.4f, 0.45f), new Vector3(0.06f, 0.9f, 0.06f), madera);

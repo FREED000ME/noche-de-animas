@@ -262,7 +262,7 @@ namespace NocheDeAnimas
         static float Distancia(Transform j, Vector3 p) { var d = j.position - p; d.y = 0; return d.magnitude; }
     }
 
-    // ───────── Objetos de las misiones (piezas simples) ─────────
+    // ───────── Objetos de las misiones (modelos de Meshy; piezas simples si faltan) ─────────
     public static class NAObjetos
     {
         public static GameObject Crear(string tipo, Vector3 pos, Vector3 haciaMuro)
@@ -293,6 +293,7 @@ namespace NocheDeAnimas
                     Brillo(g, new Color(1f, 0.9f, 0.7f));
                     break;
                 case "cajafuerte":
+                    if (NAModelos.Huella("caja_fuerte", t, 0.9f, 0.8f, 1.1f)) { Solido(g, new Vector3(0.9f, 1.1f, 0.8f)); Brillo(g, new Color(1f, 0.85f, 0.5f)); break; }
                     NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.55f, 0), new Vector3(0.9f, 1.1f, 0.8f), NAMat.Hex("#2d3436"));
                     var puertaC = NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.55f, -0.41f), new Vector3(0.78f, 0.95f, 0.04f), NAMat.Hex("#3d4648"));
                     puertaC.name = "Puerta";
@@ -306,6 +307,7 @@ namespace NocheDeAnimas
                     Brillo(g, new Color(1f, 0.4f, 0.3f));
                     break;
                 case "generador":
+                    if (NAModelos.Huella("generador", t, 1.3f, 0.8f, 1.2f)) { Solido(g, new Vector3(1.3f, 1.1f, 0.8f)); break; }
                     NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.45f, 0), new Vector3(1.3f, 0.9f, 0.8f), NAMat.Hex("#f2b705"));
                     NAMat.Pieza(PrimitiveType.Cylinder, t, new Vector3(-0.3f, 1.0f, 0), new Vector3(0.35f, 0.15f, 0.35f), NAMat.Hex("#333333"));
                     NAMat.Pieza(PrimitiveType.Cylinder, t, new Vector3(0.45f, 1.1f, 0.2f), new Vector3(0.08f, 0.3f, 0.08f), NAMat.Hex("#555555"));
@@ -325,17 +327,25 @@ namespace NocheDeAnimas
                     Brillo(g, new Color(1f, 0.85f, 0.3f));
                     break;
                 case "farolapagado":
+                    if (NAModelos.Instanciar("farol", t, 3.8f, 1.2f))
+                    {
+                        var foco = NAMat.Pieza(PrimitiveType.Sphere, t, new Vector3(0, 3.4f, 0), Vector3.one * 0.22f, NAMat.Hex("#3a3328"));
+                        foco.name = "Lampara";
+                        break;
+                    }
                     NAMat.Pieza(PrimitiveType.Cylinder, t, new Vector3(0, 1.7f, 0), new Vector3(0.12f, 1.7f, 0.12f), NAMat.Hex("#26262a"));
                     var lampara = NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 3.55f, 0), new Vector3(0.4f, 0.5f, 0.4f), NAMat.Hex("#3a3328"));
                     lampara.name = "Lampara";
                     break;
                 case "cruz":
+                    if (NAModelos.Instanciar("cruz", t, 1.25f, 0.8f)) { Brillo(g, new Color(0.8f, 0.9f, 1f)); break; }
                     NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.8f, 0), new Vector3(0.08f, 0.6f, 0.05f), NAMat.Hex("#dfe6e9"), default, 1f);
                     NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.92f, 0), new Vector3(0.34f, 0.08f, 0.05f), NAMat.Hex("#dfe6e9"), default, 1f);
                     Brillo(g, new Color(0.8f, 0.9f, 1f));
                     break;
                 case "puerta":
                     var bisagra = new GameObject("Bisagra").transform; bisagra.SetParent(t, false); bisagra.localPosition = new Vector3(-0.6f, 0, pared);
+                    if (!NAModelos.Encajar("puerta", bisagra, new Vector3(0.6f, 1.1f, 0), new Vector3(1.2f, 2.2f, 0.1f)))
                     NAMat.Pieza(PrimitiveType.Cube, bisagra, new Vector3(0.6f, 1.1f, 0), new Vector3(1.2f, 2.2f, 0.1f), NAMat.Hex("#5a3a22"));
                     NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 2.4f, pared), new Vector3(1.5f, 0.2f, 0.15f), NAMat.Hex("#3a2416"));
                     break;
@@ -355,9 +365,12 @@ namespace NocheDeAnimas
                     Brillo(g, new Color(1f, 0.9f, 0.7f));
                     break;
                 case "altar":
-                    NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.5f, 0), new Vector3(2.2f, 1.0f, 1.1f), NAMat.Hex("#7b2cbf"));
-                    NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 1.2f, 0.3f), new Vector3(1.8f, 0.4f, 0.5f), NAMat.Hex("#9b5de5"));
-                    for (int i = 0; i < 9; i++) NAMat.Pieza(PrimitiveType.Sphere, t, new Vector3(-1f + i * 0.25f, 1.05f, -0.35f), Vector3.one * 0.2f, NAMat.Hex("#ff8c00"), default, 0.6f);
+                    if (!NAModelos.Huella("altar", t, 2.2f, 1.1f, 2.0f))
+                    {
+                        NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.5f, 0), new Vector3(2.2f, 1.0f, 1.1f), NAMat.Hex("#7b2cbf"));
+                        NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 1.2f, 0.3f), new Vector3(1.8f, 0.4f, 0.5f), NAMat.Hex("#9b5de5"));
+                        for (int i = 0; i < 9; i++) NAMat.Pieza(PrimitiveType.Sphere, t, new Vector3(-1f + i * 0.25f, 1.05f, -0.35f), Vector3.one * 0.2f, NAMat.Hex("#ff8c00"), default, 0.6f);
+                    }
                     for (int i = 0; i < 4; i++) NAMat.Pieza(PrimitiveType.Sphere, t, new Vector3(-0.75f + i * 0.5f, 1.55f, 0.3f), new Vector3(0.06f, 0.1f, 0.06f), NAMat.Hex("#ffb347"), default, 3f);
                     var la = new GameObject("Luz").AddComponent<Light>(); la.transform.SetParent(t, false); la.transform.localPosition = Vector3.up * 2f;
                     la.type = LightType.Point; la.color = new Color(1f, 0.55f, 0.25f); la.range = 9f; la.intensity = 2f;
@@ -393,7 +406,19 @@ namespace NocheDeAnimas
                         var obs = g.GetComponent<UnityEngine.AI.NavMeshObstacle>(); if (obs) obs.enabled = false;
                         break;
                     }
-                case "cajafuerte": { var p = g.transform.Find("Puerta"); if (p) { p.localPosition += new Vector3(-0.35f, 0, -0.35f); p.localRotation = Quaternion.Euler(0, 80, 0); } break; }
+                case "cajafuerte":
+                    {
+                        var p = g.transform.Find("Puerta");
+                        if (p) { p.localPosition += new Vector3(-0.35f, 0, -0.35f); p.localRotation = Quaternion.Euler(0, 80, 0); }
+                        else
+                        {
+                            // Modelo de una pieza: se abre con un destello dorado
+                            Forja3DFX.Chispas(g.transform.position + Vector3.up * 0.6f, 14);
+                            var l = new GameObject("Luz").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new Vector3(0, 0.7f, -0.7f);
+                            l.type = LightType.Point; l.color = new Color(1f, 0.8f, 0.3f); l.range = 4f; l.intensity = 2.5f;
+                        }
+                        break;
+                    }
                 case "puerta": { var b = g.transform.Find("Bisagra"); if (b) b.localRotation = Quaternion.Euler(0, -95, 0); break; }
                 case "farolapagado":
                     {

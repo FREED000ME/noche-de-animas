@@ -96,6 +96,21 @@ namespace NocheDeAnimas
         // los demás salen de la tierra
         void Salir()
         {
+            // Jauría: perros muertos que llegan corriendo desde lejos, de 2 o 3
+            int desdePerros = cfg.entraEnOleada.Length > 1 ? Mathf.Min(cfg.entraEnOleada[1], 90) + 1 : 3;
+            if (Oleada >= desdePerros && porSalir >= 2 && Random.value < 0.14f && Punto(16f, 999f, out var pj))
+            {
+                int n = Mathf.Min(porSalir, Random.Range(2, 4));
+                for (int k = 0; k < n; k++)
+                {
+                    var q = pj + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
+                    if (NavMesh.SamplePosition(q, out var h, 1.5f, NavMesh.AllAreas)) q = h.position; else q = pj;
+                    deOleada.Add(NAZombie.Crear(TipoZombie.Perro, q, false, MultVida));
+                    porSalir--;
+                }
+                NASonido.Sonar("gemido", pj, 0.9f, 1.9f);
+                return;
+            }
             var tipo = Elegir();
             Vector3 p = default;
             bool deCasa = Random.value < 0.65f && DesdeCasa(out p);

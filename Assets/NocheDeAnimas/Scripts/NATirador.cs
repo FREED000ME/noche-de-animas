@@ -382,7 +382,7 @@ namespace NocheDeAnimas
                     continue;
                 }
                 var fr = h.collider.GetComponent<NAFruta>();
-                if (fr) { fr.Reventar(); continue; }
+                if (fr) { bool pasa = fr.vida <= 1; fr.Reventar(); if (pasa) continue; }
                 // Clavada en el escenario (o en una puerta)
                 var ab = h.collider.GetComponentInParent<NAAbertura>();
                 if (ab) ab.Danio(arma.danio, transform.position);

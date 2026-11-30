@@ -41,9 +41,14 @@ namespace NocheDeAnimas
                     var b = new GameObject("Bisagra").transform; b.SetParent(g.transform, false);
                     b.localPosition = new Vector3(lado * ancho / 2f, 0, 0);
                     float w = ancho / 2f;
-                    NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(-lado * w / 2f, (y0 + y1) / 2f, 0), new Vector3(w - 0.04f, y1 - y0 - 0.04f, 0.07f), madera);
-                    for (int i = 0; i < 3; i++)
-                        NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(-lado * w / 2f, y0 + 0.3f + i * 0.75f, -0.04f), new Vector3(w - 0.1f, 0.08f, 0.03f), madera * 0.75f);
+                    var hoja = NAModelos.Encajar("contraventana", b, new Vector3(-lado * w / 2f, (y0 + y1) / 2f, 0), new Vector3(w - 0.04f, y1 - y0 - 0.04f, 0.08f));
+                    if (hoja) { if (lado > 0) { var e = hoja.transform.localScale; e.x = -e.x; hoja.transform.localScale = e; } } // espejo: bisagras hacia fuera
+                    else
+                    {
+                        NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(-lado * w / 2f, (y0 + y1) / 2f, 0), new Vector3(w - 0.04f, y1 - y0 - 0.04f, 0.07f), madera);
+                        for (int i = 0; i < 3; i++)
+                            NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(-lado * w / 2f, y0 + 0.3f + i * 0.75f, -0.04f), new Vector3(w - 0.1f, 0.08f, 0.03f), madera * 0.75f);
+                    }
                     a.bisagras.Add(b); a.angulos.Add(lado * 105f);
                 }
                 // Reja de herrería por dentro (decorativa, sin colisión)
@@ -54,10 +59,13 @@ namespace NocheDeAnimas
             {
                 var b = new GameObject("Bisagra").transform; b.SetParent(g.transform, false);
                 b.localPosition = new Vector3(-ancho / 2f, 0, 0);
-                NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(ancho / 2f, y1 / 2f, 0), new Vector3(ancho - 0.04f, y1 - 0.04f, 0.09f), madera);
-                for (int i = 0; i < 2; i++)
-                    NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(ancho / 2f, 0.6f + i * 1.4f, -0.05f), new Vector3(ancho - 0.2f, 0.5f, 0.03f), madera * 0.8f);
-                NAMat.Pieza(PrimitiveType.Sphere, b, new Vector3(ancho - 0.22f, 1.05f, -0.08f), Vector3.one * 0.08f, NAMat.Hex("#b08d3c"));
+                if (!NAModelos.Encajar("puerta", b, new Vector3(ancho / 2f, y1 / 2f, 0), new Vector3(ancho - 0.04f, y1 - 0.04f, 0.1f)))
+                {
+                    NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(ancho / 2f, y1 / 2f, 0), new Vector3(ancho - 0.04f, y1 - 0.04f, 0.09f), madera);
+                    for (int i = 0; i < 2; i++)
+                        NAMat.Pieza(PrimitiveType.Cube, b, new Vector3(ancho / 2f, 0.6f + i * 1.4f, -0.05f), new Vector3(ancho - 0.2f, 0.5f, 0.03f), madera * 0.8f);
+                    NAMat.Pieza(PrimitiveType.Sphere, b, new Vector3(ancho - 0.22f, 1.05f, -0.08f), Vector3.one * 0.08f, NAMat.Hex("#b08d3c"));
+                }
                 a.bisagras.Add(b); a.angulos.Add(-100f);
             }
             a.bloqueo = g.AddComponent<BoxCollider>();

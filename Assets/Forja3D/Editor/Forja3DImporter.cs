@@ -95,6 +95,9 @@ namespace Forja3D.EditorTools
         }
 
         public static bool EsTripo(Manifiesto m) => m != null && string.Equals(m.esqueleto, "tripo", StringComparison.OrdinalIgnoreCase);
+        // Esqueleto propio de Forja Animación (Blender): cuadrúpedos, aves… → rig Generic, clips ya con su nombre
+        public static bool EsForja(Manifiesto m) => m != null && string.Equals(m.esqueleto, "forja", StringComparison.OrdinalIgnoreCase);
+        public static bool EsGenerico(Manifiesto m) => EsTripo(m) || EsForja(m);
 
         // Carpetas cuyo manifiesto dice "biblioteca": sus clips se comparten con todos los humanoides
         public static List<string> CarpetasBiblioteca()
@@ -134,7 +137,7 @@ namespace Forja3D.EditorTools
             var go = modelo != null ? AssetDatabase.LoadAssetAtPath<GameObject>(modelo) : null;
             if (!go) { Debug.LogWarning($"[Forja3D] {carpeta}: no hay FBX del modelo."); return null; }
 
-            AnimatorController ctrl = m.personaje ? CrearAnimator(carpeta, archivos, !EsTripo(m)) : null;
+            AnimatorController ctrl = m.personaje ? CrearAnimator(carpeta, archivos, !EsGenerico(m)) : null;
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(go);
             // Texturas incrustadas en el FBX (Meshy/Tripo): se extraen y se arma el material a mano
             var mat = MaterialEmbebido(carpeta, modelo);
@@ -280,7 +283,7 @@ namespace Forja3D.EditorTools
             var loco = ctrl.CreateBlendTreeInController("Locomocion", out var arbol);
             arbol.blendParameter = "Speed";
             arbol.useAutomaticThresholds = false;
-            var idle = Buscar("idle");
+            var idle = Buscar("idle", "quieto");
             var caminarParaIdle = idle ? null : Buscar("caminar", "walk");
             if (idle) arbol.AddChild(idle, 0f);
             else if (caminarParaIdle)
@@ -290,7 +293,7 @@ namespace Forja3D.EditorTools
                 var hijos = arbol.children; hijos[hijos.Length - 1].timeScale = 0.15f; arbol.children = hijos;
             }
             var caminar = Buscar("caminar", "walk"); if (caminar) arbol.AddChild(caminar, 2f);
-            var correr = Buscar("correr_rapido", "correr", "run"); if (correr) arbol.AddChild(correr, 5.5f);
+            var correr = Buscar("correr_rapido", "correr", "galopar", "run"); if (correr) arbol.AddChild(correr, 5.5f);
             sm.defaultState = loco;
 
             // Biblioteca de combate (ids de Meshy): 158 voltereta, 138 bloqueo, 147 parry con espada, 178 reacción al golpe,
@@ -399,11 +402,11 @@ namespace Forja3D.EditorTools
     // Configura automáticamente los FBX de Assets/Forja3D/Modelos
     public class Forja3DPostprocessor : AssetPostprocessor
     {
-        static readonly string[] EnBucle = { "idle", "caminar", "correr", "walk", "run", "bailar", "combate" };
+        static readonly string[] EnBucle = { "idle", "caminar", "correr", "walk", "run", "bailar", "combate", "quieto", "trotar", "galopar" };
 
         // Súbelo cada vez que cambie la forma de importar: Unity solo reimporta los modelos ya importados
         // (la carpeta Library se guarda en caché entre compilaciones) si cambia esta versión.
-        public override uint GetVersion() => 9;
+        public override uint GetVersion() => 10;
 
         bool EsNuestro => assetPath.StartsWith(Forja3DImporter.Raiz) && assetPath.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
@@ -432,10 +435,14 @@ namespace Forja3D.EditorTools
             {
                 mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false;
                 mi.isReadable = false;
+                mi.meshCompression = ModelImporterMeshCompression.Medium; // APK más ligero
+                mi.optimizeMeshPolygons = true; mi.optimizeMeshVertices = true;
                 mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
                 return;
             }
-            mi.animationType = Forja3DImporter.EsTripo(m) ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.Human;
+            mi.animationType = Forja3DImporter.EsGenerico(m) ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.Human;
+            mi.meshCompression = ModelImporterMeshCompression.Low;
+            mi.animationCompression = ModelImporterAnimationCompression.Optimal;
             // (bakeAxisConversion NO: con él los jefes de Tripo quedaban mirando hacia atrás; de pie los mantiene
             // Forja3DEstabilizador)
             mi.bakeAxisConversion = false;
@@ -467,6 +474,9 @@ namespace Forja3D.EditorTools
                 return tripo.TryGetValue(corto, out var es) ? es : null;
             }
             string[] nombres = null;
+            if (Forja3DImporter.EsForja(m))
+                nombres = clips.Select(c => (c.name.Contains("|") ? c.name.Substring(c.name.LastIndexOf('|') + 1) : c.name).Trim().ToLowerInvariant()).ToArray();
+            else
             if (Forja3DImporter.EsTripo(m) && clips.Any(c => NombreTripo(c.name) != null))
                 nombres = clips.Select(c => NombreTripo(c.name) ?? c.name).ToArray();
             else nombres = a.clips != null && a.clips.Length == clips.Length ? a.clips : clips.Length == 1 ? new[] { a.nombre } : null;
@@ -483,7 +493,7 @@ namespace Forja3D.EditorTools
                 clips[i].loopTime = EnBucle.Any(k => n.Contains(k));
                 // Rotación y altura horneadas en la pose; el avance XZ NO (se extrae y se descarta): el movimiento
                 // lo da el CharacterController y el cuerpo no "vuelve al punto inicial" al acabar el clip
-                clips[i].lockRootRotation = clips[i].lockRootHeightY = !Forja3DImporter.EsTripo(m);
+                clips[i].lockRootRotation = clips[i].lockRootHeightY = !Forja3DImporter.EsGenerico(m);
                 clips[i].lockRootPositionXZ = false;
                 clips[i].keepOriginalOrientation = clips[i].keepOriginalPositionY = clips[i].keepOriginalPositionXZ = true;
             }

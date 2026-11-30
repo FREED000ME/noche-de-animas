@@ -1,0 +1,78 @@
+{
+  "forja3d": 1,
+  "personaje": true,
+  "esqueleto": "forja",
+  "cuerpo": "cuadrupedo",
+  "especie": "perro",
+  "nombre": "perro-zombie",
+  "descripcion": "un perro zombie callejero que corre, ataca mordiendo, recibe golpes y muere",
+  "medida_m": 0.6,
+  "archivos": [
+    {
+      "nombre": "perro-zombie",
+      "tipo": "modelo",
+      "ext": "fbx",
+      "clips": [
+        "galopar",
+        "quieto",
+        "caminar",
+        "trotar",
+        "ataque",
+        "golpeado",
+        "muerte"
+      ]
+    }
+  ],
+  "clips": [
+    {
+      "nombre": "galopar",
+      "modo": "galopar",
+      "segundos": 1.733,
+      "fotogramas": 53,
+      "bucle": true
+    },
+    {
+      "nombre": "quieto",
+      "modo": "quieto",
+      "segundos": 4.0,
+      "fotogramas": 121,
+      "bucle": true
+    },
+    {
+      "nombre": "caminar",
+      "modo": "caminar",
+      "segundos": 2.167,
+      "fotogramas": 66,
+      "bucle": true
+    },
+    {
+      "nombre": "trotar",
+      "modo": "trotar",
+      "segundos": 2.0,
+      "fotogramas": 61,
+      "bucle": true
+    },
+    {
+      "nombre": "ataque",
+      "modo": "ataque",
+      "segundos": 0.9,
+      "fotogramas": 28,
+      "bucle": false
+    },
+    {
+      "nombre": "golpeado",
+      "modo": "golpeado",
+      "segundos": 0.5,
+      "fotogramas": 16,
+      "bucle": false
+    },
+    {
+      "nombre": "muerte",
+      "modo": "muerte",
+      "segundos": 2.0,
+      "fotogramas": 61,
+      "bucle": false
+    }
+  ],
+  "fps": 30
+}

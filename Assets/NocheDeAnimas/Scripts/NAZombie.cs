@@ -6,7 +6,9 @@
 //   Plañidera  · grita: te ralentiza y llama a más muertos
 //   Cuetero    · lleva cohetes encendidos a la espalda; explota al alcanzarte o al morir
 //   Sacristán  · jefe; toca la campana para llamar a la horda y golpea en área
-// Los cuerpos se construyen con piezas simples (0 créditos de generación).
+//   Perro      · perro callejero muerto: llega en manada, rapidísimo, y se lanza a morder
+// Cuerpos: los modelos de Meshy (maquillaje de calavera sobre piel podrida) con sus animaciones;
+// si un modelo falta, uno hecho con piezas simples.
 using System.Collections;
 using System.Collections.Generic;
 using Forja3D;
@@ -31,14 +33,18 @@ namespace NocheDeAnimas
         float proximoAtaque, proximaRuta, proximaEspecial, proximaVoz, fase, sacudida;
         bool accion, muerto, explotado, emergiendo;
         Vector3 posCuerpo;
+        Animator anim; float ultimoAtaqueAnim;
+        float alto = 1.9f;
         NAAbertura abertura; float aberturaHasta;
         Color colorPiel = Color.gray;
 
         public bool Muerto => muerto;
         public float Escala { get; private set; } = 1f;
-        public Vector3 Pecho => transform.position + Vector3.up * (1.2f * Escala);
-        // La cabeza es el último sexto del cuerpo
-        public bool EsCabeza(Vector3 punto) => punto.y - transform.position.y > 1.55f * Escala;
+        public Vector3 Pecho => transform.position + Vector3.up * (alto * 0.63f);
+        // La cabeza es el último sexto del cuerpo (en el perro, el frente a la altura del lomo)
+        public bool EsCabeza(Vector3 punto) => tipo == TipoZombie.Perro
+            ? Vector3.Dot(punto - transform.position, transform.forward) > 0.35f && punto.y - transform.position.y > alto * 0.45f
+            : punto.y - transform.position.y > alto * 0.82f;
 
         // ───────── Creación ─────────
         public static NAZombie Crear(TipoZombie tipo, Vector3 pos, bool emerger, float multVida = 1f)
@@ -47,11 +53,14 @@ namespace NocheDeAnimas
             g.transform.position = pos;
             float escala = tipo == TipoZombie.Compadre ? 1.45f : tipo == TipoZombie.Sacristan ? 2.1f : tipo == TipoZombie.Corredor ? 0.95f : 1f;
             float ancho = tipo == TipoZombie.Compadre ? 1.5f : tipo == TipoZombie.Corredor ? 0.8f : 1f;
+            bool perro = tipo == TipoZombie.Perro;
+            float alto = perro ? 0.8f : 1.9f * escala;
 
             var col = g.AddComponent<CapsuleCollider>();
-            col.height = 1.9f * escala; col.radius = 0.38f * ancho * escala; col.center = Vector3.up * col.height / 2f;
+            col.height = perro ? 1.0f : alto; col.radius = perro ? 0.4f : 0.38f * ancho * escala; col.center = Vector3.up * (perro ? 0.5f : col.height / 2f);
+            if (perro) { col.direction = 2; col.height = 1.3f; col.center = new Vector3(0, 0.45f, 0); col.radius = 0.38f; }
             var ag = g.AddComponent<NavMeshAgent>();
-            ag.height = col.height; ag.radius = col.radius; ag.acceleration = 16f; ag.angularSpeed = 600f;
+            ag.height = perro ? 0.9f : col.height; ag.radius = perro ? 0.45f : col.radius; ag.acceleration = 16f; ag.angularSpeed = 600f;
             ag.avoidancePriority = Random.Range(30, 70);
             var h = g.AddComponent<Forja3DHealth>();
             h.invulnerable = 0f;
@@ -66,9 +75,11 @@ namespace NocheDeAnimas
                 case TipoZombie.Planidera: vidaMax = 4; z.velocidad = 3.0f; z.rango = 1.4f; z.danio = 1; z.enfriamiento = 1.3f; break;
                 case TipoZombie.Cuetero: vidaMax = 2; z.velocidad = 4.3f; z.rango = 2.0f; z.danio = 2; z.enfriamiento = 1f; break;
                 case TipoZombie.Sacristan: vidaMax = 90; z.velocidad = 2.3f; z.rango = 3.0f; z.danio = 2; z.enfriamiento = 2.0f; z.esJefe = true; break;
+                case TipoZombie.Perro: vidaMax = 2; z.velocidad = 6.2f; z.rango = 1.3f; z.danio = 1; z.enfriamiento = 0.8f; break;
                 default: vidaMax = 4; z.velocidad = 2.1f; z.rango = 1.5f; z.danio = 1; z.enfriamiento = 1.3f; break;
             }
             z.Escala = escala;
+            z.alto = alto;
             h.vidaMaxima = Mathf.Max(1, Mathf.RoundToInt(vidaMax * (z.esJefe ? 1f : multVida)));
             h.Curar(9999); // Health ya hizo Awake con la vida por defecto: la llena hasta el máximo nuevo
             ag.speed = z.velocidad;
@@ -117,6 +128,8 @@ namespace NocheDeAnimas
             colorPiel = piel;
             cuerpo = new GameObject("Cuerpo").transform;
             cuerpo.SetParent(transform, false);
+            if (ModeloMeshy()) { posCuerpo = cuerpo.localPosition; return; }
+            if (tipo == TipoZombie.Perro) { PerroSimple(); posCuerpo = cuerpo.localPosition; return; }
             cuerpo.localScale = new Vector3(ancho, 1f, ancho) * escala;
             var c = cuerpo;
             bool vestido = tipo == TipoZombie.Planidera || tipo == TipoZombie.Sacristan;
@@ -172,6 +185,43 @@ namespace NocheDeAnimas
             posCuerpo = cuerpo.localPosition;
         }
 
+        static string NombreModelo(TipoZombie t) => t switch
+        {
+            TipoZombie.Corredor => "corredor", TipoZombie.Escupidor => "escupidor", TipoZombie.Compadre => "compadre",
+            TipoZombie.Planidera => "planidera", TipoZombie.Cuetero => "cuetero", TipoZombie.Sacristan => "sacristan",
+            TipoZombie.Perro => "perro-zombie", _ => "caminante",
+        };
+
+        // Cuerpo de Meshy con su Animator (Speed, Attack, Hit, Dead)
+        bool ModeloMeshy()
+        {
+            // El perro: largo del hocico a la cola ≈ 1.3 m; los demás por su altura
+            var m = tipo == TipoZombie.Perro
+                ? NAModelos.Huella(NombreModelo(tipo), cuerpo, 0.7f, 1.35f, 0.95f)
+                : NAModelos.Instanciar(NombreModelo(tipo), cuerpo, alto);
+            if (!m) return false;
+            anim = m.GetComponentInChildren<Animator>();
+            if (anim) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms; anim.speed = Random.Range(0.92f, 1.08f); }
+            brazoI = brazoD = piernaI = piernaD = null;
+            return true;
+        }
+
+        void PerroSimple()
+        {
+            var c = cuerpo; var pelo = NAMat.Hex("#4a4038"); var piel = NAMat.Hex("#7a6a5a");
+            NAMat.Pieza(PrimitiveType.Capsule, c, new Vector3(0, 0.55f, 0), new Vector3(0.32f, 0.45f, 0.32f), pelo, new Vector3(90, 0, 0));
+            NAMat.Pieza(PrimitiveType.Sphere, c, new Vector3(0, 0.72f, 0.55f), new Vector3(0.26f, 0.24f, 0.34f), piel);
+            NAMat.Pieza(PrimitiveType.Sphere, c, new Vector3(-0.07f, 0.78f, 0.7f), Vector3.one * 0.05f, NAMat.Hex("#ff3020"), default, 2.5f);
+            NAMat.Pieza(PrimitiveType.Sphere, c, new Vector3(0.07f, 0.78f, 0.7f), Vector3.one * 0.05f, NAMat.Hex("#ff3020"), default, 2.5f);
+            piernaI = new GameObject("PatasI").transform; piernaI.SetParent(c, false); piernaI.localPosition = new Vector3(-0.12f, 0.45f, 0);
+            piernaD = new GameObject("PatasD").transform; piernaD.SetParent(c, false); piernaD.localPosition = new Vector3(0.12f, 0.45f, 0);
+            foreach (var p in new[] { piernaI, piernaD }) foreach (var z in new[] { -0.32f, 0.32f })
+                    NAMat.Pieza(PrimitiveType.Cube, p, new Vector3(0, -0.22f, z), new Vector3(0.08f, 0.45f, 0.08f), pelo);
+            colorPiel = piel;
+        }
+
+        void Disparador(string t) { if (anim && anim.isActiveAndEnabled) anim.SetTrigger(t); }
+
         // Sale de la tierra (lejos del jugador: no es un aviso, es cómo llegan)
         IEnumerator Emerger()
         {
@@ -209,12 +259,13 @@ namespace NocheDeAnimas
             if (Time.time > proximaVoz)
             {
                 proximaVoz = Time.time + Random.Range(5f, 11f);
-                NASonido.Sonar("gemido", Pecho, 0.35f, tipo == TipoZombie.Compadre || esJefe ? 0.7f : tipo == TipoZombie.Planidera ? 1.5f : 1f);
+                NASonido.Sonar("gemido", Pecho, 0.35f, tipo == TipoZombie.Compadre || esJefe ? 0.7f : tipo == TipoZombie.Planidera ? 1.5f : tipo == TipoZombie.Perro ? 1.9f : 1f);
             }
 
             switch (tipo)
             {
                 case TipoZombie.Corredor:
+                case TipoZombie.Perro:
                     if (d > 2.6f && d < 7f && Time.time > proximaEspecial && Visible()) { StartCoroutine(Embestida()); return; }
                     break;
                 case TipoZombie.Escupidor:
@@ -281,6 +332,14 @@ namespace NocheDeAnimas
         {
             if (!cuerpo) return;
             float v = agente && agente.enabled ? agente.velocity.magnitude : 0f;
+            if (anim)
+            {
+                // El perro galopa a 6 m/s: su árbol tiene correr (galopar) en 5.5
+                anim.SetFloat("Speed", accion ? 0f : v, 0.12f, Time.deltaTime);
+                sacudida = Mathf.MoveTowards(sacudida, 0f, Time.deltaTime * 4f);
+                cuerpo.localRotation = Quaternion.Euler(-sacudida * 14f, 0, 0);
+                return;
+            }
             fase += Time.deltaTime * (2.5f + v * 2.2f);
             float s = Mathf.Sin(fase) * Mathf.Clamp01(v / 2f);
             if (piernaI) piernaI.localRotation = Quaternion.Euler(s * 30f, 0, 0);
@@ -409,6 +468,7 @@ namespace NocheDeAnimas
 
         void Brazos(float x)
         {
+            if (anim && x <= -40f && Time.time > ultimoAtaqueAnim + 0.35f) { ultimoAtaqueAnim = Time.time; Disparador("Attack"); }
             if (brazoI) brazoI.localRotation = Quaternion.Euler(x, 0, 0);
             if (brazoD) brazoD.localRotation = Quaternion.Euler(x, 0, 0);
         }
@@ -429,6 +489,7 @@ namespace NocheDeAnimas
         void AlRecibir()
         {
             sacudida = 1f;
+            if (!esJefe && !accion && Random.value < 0.6f) Disparador("Hit");
             NASonido.Sonar("impacto", Pecho, 0.6f);
         }
 
@@ -461,6 +522,16 @@ namespace NocheDeAnimas
 
         IEnumerator Caer()
         {
+            if (anim)
+            {
+                anim.SetBool("Dead", true);
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                yield return new WaitForSeconds(3.2f);
+                var p0 = transform.position;
+                for (float t = 0; t < 1f; t += Time.deltaTime / 1.2f) { transform.position = p0 + Vector3.down * 1.5f * t; yield return null; }
+                Destroy(gameObject);
+                yield break;
+            }
             var ini = transform.rotation; var fin = ini * Quaternion.Euler(-82f, 0, 0);
             for (float t = 0; t < 1f; t += Time.deltaTime / 0.5f) { transform.rotation = Quaternion.Slerp(ini, fin, t * t); yield return null; }
             yield return new WaitForSeconds(2.5f);

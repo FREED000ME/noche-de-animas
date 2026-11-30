@@ -121,6 +121,8 @@ namespace NocheDeAnimas
             lucesFarol = 0;
             bool pueblo = !escena.StartsWith("02");
             var raiz = new GameObject("Pueblo").transform;
+            // Los modelos de Meshy van aparte: sus mallas no son legibles y no entran al lote estático
+            modelos = new GameObject("PuebloModelos").transform;
             var rnd = new System.Random(escena.GetHashCode());
             float c = NAMapa.C;
 
@@ -284,13 +286,17 @@ namespace NocheDeAnimas
         // Puesto del mercado: mesa, postes y toldo de color
         static void Puesto(Transform raiz, Vector3 p, System.Random rnd)
         {
-            var g = new GameObject("Puesto"); g.transform.SetParent(raiz); g.transform.position = p;
+            bool modelo = NAModelos.Hay("puesto");
+            var g = new GameObject("Puesto"); g.transform.SetParent(modelo ? modelos : raiz); g.transform.position = p;
             g.transform.rotation = Quaternion.Euler(0, rnd.Next(4) * 90f, 0);
             var t = g.transform;
-            NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.45f, 0), new Vector3(2.2f, 0.9f, 1.2f), NAMat.Hex("#8a5a35"));
-            foreach (var x in new[] { -1.05f, 1.05f }) foreach (var z in new[] { -0.55f, 0.55f })
-                    NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(x, 1.2f, z), new Vector3(0.07f, 2.4f, 0.07f), NAMat.Hex("#5a3a22"));
-            NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 2.45f, 0), new Vector3(2.5f, 0.06f, 1.6f), NAMat.Hex(Papel[rnd.Next(Papel.Length)]));
+            if (!modelo || !NAModelos.Huella("puesto", t, 2.4f, 1.4f, 2.7f))
+            {
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.45f, 0), new Vector3(2.2f, 0.9f, 1.2f), NAMat.Hex("#8a5a35"));
+                foreach (var x in new[] { -1.05f, 1.05f }) foreach (var z in new[] { -0.55f, 0.55f })
+                        NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(x, 1.2f, z), new Vector3(0.07f, 2.4f, 0.07f), NAMat.Hex("#5a3a22"));
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 2.45f, 0), new Vector3(2.5f, 0.06f, 1.6f), NAMat.Hex(Papel[rnd.Next(Papel.Length)]));
+            }
             // Frutas aparte (fuera del lote estático): revientan de un tiro
             var frutas = new GameObject("FrutasPuesto").transform;
             frutas.SetPositionAndRotation(g.transform.position, g.transform.rotation);
@@ -302,14 +308,30 @@ namespace NocheDeAnimas
                 NAFruta.Crear(frutas, new Vector3(-0.8f + i * 0.32f, 1.02f, (float)rnd.NextDouble() * 0.6f - 0.3f), 0.24f, NAMat.Hex(fruta[k]), NAMat.Hex(pulpa[k]));
             }
             if (rnd.NextDouble() < 0.6) NAFruta.Crear(frutas, new Vector3(0.7f, 1.12f, 0.25f), 0.45f, NAMat.Hex("#2d6a4f"), NAMat.Hex("#ff4d6d")); // sandía
+            // Huacales de fruta al pie del puesto: aguantan dos o tres tiros y revientan en astillas y pulpa
+            int huacales = 1 + rnd.Next(2);
+            for (int i = 0; i < huacales; i++)
+            {
+                int k = rnd.Next(fruta.Length);
+                NAFruta.Rompible(frutas, new Vector3(i == 0 ? -0.75f : 0.75f, 0f, -1.05f), rnd.Next(4) * 90f + (float)rnd.NextDouble() * 20f,
+                    "huacal", 0.42f, 0.6f, NAMat.Hex("#a8774a"), NAMat.Hex(pulpa[k]), 2 + rnd.Next(2), "golpe");
+            }
             Obstaculo(g, new Vector3(2.2f, 1.6f, 1.2f), new Vector3(0, 0.8f, 0));
         }
 
         // Tumba con lápida y flores de cempasúchil
         static void Tumba(Transform raiz, Vector3 p, System.Random rnd)
         {
-            var g = new GameObject("Tumba"); g.transform.SetParent(raiz); g.transform.position = p;
+            bool modelo = NAModelos.Hay("tumba");
+            var g = new GameObject("Tumba"); g.transform.SetParent(modelo ? modelos : raiz); g.transform.position = p;
             var t = g.transform;
+            if (modelo && NAModelos.Huella("tumba", t, 1.0f, 2.0f, 1.5f))
+            {
+                // Una cruz de madera en algunas, clavada a la cabecera
+                if (rnd.NextDouble() < 0.4) { var cz = new GameObject("Cruz").transform; cz.SetParent(t, false); cz.localPosition = new Vector3(0, 0, 1.15f); NAModelos.Instanciar("cruz", cz, 1.3f); }
+                Obstaculo(g, new Vector3(1.0f, 1.2f, 2.0f), new Vector3(0, 0.6f, 0));
+                return;
+            }
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.25f, 0), new Vector3(1.0f, 0.5f, 2.0f), NAMat.Hex("#8d8a84"));
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.9f, 0.9f), new Vector3(0.9f, 1.1f, 0.18f), NAMat.Hex("#a7a39b"));
             NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 1.25f, 0.9f), new Vector3(0.12f, 0.5f, 0.2f), NAMat.Hex("#6d6a64"));
@@ -319,11 +341,26 @@ namespace NocheDeAnimas
         }
 
         static int lucesFarol;
+        static Transform modelos;
         static void Farol(Transform raiz, Vector3 p, bool noche)
         {
-            var g = new GameObject("Farol"); g.transform.SetParent(raiz); g.transform.position = p;
-            NAMat.Pieza(PrimitiveType.Cylinder, g.transform, new Vector3(0, 1.7f, 0), new Vector3(0.12f, 1.7f, 0.12f), NAMat.Hex("#26262a"));
-            NAMat.Pieza(PrimitiveType.Cube, g.transform, new Vector3(0, 3.55f, 0), new Vector3(0.4f, 0.5f, 0.4f), NAMat.Hex("#ffcf7a"), default, noche ? 2.5f : 0.8f);
+            bool modelo = NAModelos.Hay("farol");
+            var g = new GameObject("Farol"); g.transform.SetParent(modelo ? modelos : raiz); g.transform.position = p;
+            if (!modelo || !NAModelos.Instanciar("farol", g.transform, 3.8f, 1.2f))
+            {
+                NAMat.Pieza(PrimitiveType.Cylinder, g.transform, new Vector3(0, 1.7f, 0), new Vector3(0.12f, 1.7f, 0.12f), NAMat.Hex("#26262a"));
+                NAMat.Pieza(PrimitiveType.Cube, g.transform, new Vector3(0, 3.55f, 0), new Vector3(0.4f, 0.5f, 0.4f), NAMat.Hex("#ffcf7a"), default, noche ? 2.5f : 0.8f);
+            }
+            else
+            {
+                // El vidrio del farol sigue brillando aunque el modelo no tenga emisión
+                NAMat.Pieza(PrimitiveType.Sphere, g.transform, new Vector3(0, 3.4f, 0), Vector3.one * 0.22f, NAMat.Hex("#ffcf7a"), default, noche ? 2.5f : 0.8f);
+            }
+            // Macetas de cempasúchil al pie: revientan en barro y pétalos naranjas
+            var rm = new System.Random(p.GetHashCode());
+            if (rm.NextDouble() < 0.7)
+                NAFruta.Rompible(modelos, p + new Vector3(0.55f, 0f, 0.35f), (float)rm.NextDouble() * 360f, "maceta", 0.6f, 0.5f,
+                    NAMat.Hex("#b5562e"), NAMat.Hex("#ff9a00"), 1 + rm.Next(2), "golpe");
             if (lucesFarol < 6 || !noche)
             {
                 var l = new GameObject("Luz").AddComponent<Light>();

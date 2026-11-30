@@ -1,5 +1,5 @@
 // Noche de Ánimas — armas caseras armadas con piezas simples (tubos, madera, cinta, varilla).
-// Cada arma apunta hacia +Z local. Sin modelos generados: 0 créditos.
+// Cada arma apunta hacia +Z local. Usa el modelo de Meshy si está; si no, piezas simples.
 using UnityEngine;
 
 namespace NocheDeAnimas
@@ -9,10 +9,18 @@ namespace NocheDeAnimas
         static readonly Color Madera = NAMat.Hex("#7a5230"), MaderaClara = NAMat.Hex("#a8774a"), Tubo = NAMat.Hex("#6d6f72"),
             Oxido = NAMat.Hex("#8a4b2a"), Cinta = NAMat.Hex("#222222"), CintaPlata = NAMat.Hex("#b9bcc0"), Hule = NAMat.Hex("#8c1c13");
 
+        // Largo de cada arma en metros (cañón hacia +Z)
+        static readonly System.Collections.Generic.Dictionary<string, float> Largos = new System.Collections.Generic.Dictionary<string, float>()
+        {
+            { "resortera", 0.3f }, { "hechiza", 0.42f }, { "tubo", 1.0f }, { "ballesta", 0.8f }, { "clavos", 0.5f }, { "cohetero", 0.95f },
+        };
+
         public static GameObject Crear(string id, Transform mano)
         {
             var raiz = new GameObject("Arma_" + id).transform;
             raiz.SetParent(mano, false);
+            // Primero el modelo de Meshy (si se importó); si no, el armado con piezas
+            if (Largos.TryGetValue(id, out float largo) && NAModelos.Arma(id, raiz, largo)) return raiz.gameObject;
             switch (id)
             {
                 case "resortera": Resortera(raiz); break;
