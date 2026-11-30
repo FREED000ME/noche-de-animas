@@ -1,0 +1,29 @@
+{
+  "forja3d": 1,
+  "personaje": true,
+  "esqueleto": "meshy",
+  "biblioteca": false,
+  "archivos": [
+    {
+      "nombre": "personaje",
+      "tipo": "modelo"
+    },
+    {
+      "nombre": "caminar",
+      "tipo": "animacion"
+    },
+    {
+      "nombre": "correr",
+      "tipo": "animacion"
+    },
+    {
+      "nombre": "ataque+golpeado+muerte",
+      "tipo": "animacion",
+      "clips": [
+        "ataque",
+        "golpeado",
+        "muerte"
+      ]
+    }
+  ]
+}
