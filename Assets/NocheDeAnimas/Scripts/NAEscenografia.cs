@@ -288,35 +288,43 @@ namespace NocheDeAnimas
         {
             bool modelo = NAModelos.Hay("puesto");
             var g = new GameObject("Puesto"); g.transform.SetParent(modelo ? modelos : raiz); g.transform.position = p;
-            g.transform.rotation = Quaternion.Euler(0, rnd.Next(4) * 90f, 0);
+            // A lo largo de su fila de puestos (SS): así queda un pasillo libre entre filas
+            NAMapa.Celda(p, out int f, out int col);
+            bool enFila = NAMapa.En(f, col - 1) == 'S' || NAMapa.En(f, col + 1) == 'S';
+            bool enColumna = NAMapa.En(f - 1, col) == 'S' || NAMapa.En(f + 1, col) == 'S';
+            float giro = enFila ? (rnd.Next(2) * 180f) : enColumna ? 90f + rnd.Next(2) * 180f : rnd.Next(4) * 90f;
+            g.transform.rotation = Quaternion.Euler(0, giro, 0);
             var t = g.transform;
-            if (!modelo || !NAModelos.Huella("puesto", t, 2.4f, 1.4f, 2.7f))
+            float mostrador = 0.9f, ancho = 2.2f, fondo = 1.1f;
+            var m = modelo ? NAModelos.Huella("puesto", t, ancho, fondo, 2.5f) : null;
+            if (m)
             {
-                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.45f, 0), new Vector3(2.2f, 0.9f, 1.2f), NAMat.Hex("#8a5a35"));
-                foreach (var x in new[] { -1.05f, 1.05f }) foreach (var z in new[] { -0.55f, 0.55f })
-                        NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(x, 1.2f, z), new Vector3(0.07f, 2.4f, 0.07f), NAMat.Hex("#5a3a22"));
-                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 2.45f, 0), new Vector3(2.5f, 0.06f, 1.6f), NAMat.Hex(Papel[rnd.Next(Papel.Length)]));
+                var b = NAModelos.Limites(m, t);
+                mostrador = b.size.y * 0.27f; // el mostrador del modelo queda a ~27 % de su altura
+                ancho = b.size.x; fondo = b.size.z;
             }
-            // Frutas aparte (fuera del lote estático): revientan de un tiro
+            else
+            {
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 0.45f, 0), new Vector3(2.2f, 0.9f, 1.1f), NAMat.Hex("#8a5a35"));
+                foreach (var x in new[] { -1.05f, 1.05f }) foreach (var z in new[] { -0.5f, 0.5f })
+                        NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(x, 1.2f, z), new Vector3(0.07f, 2.4f, 0.07f), NAMat.Hex("#5a3a22"));
+                NAMat.Pieza(PrimitiveType.Cube, t, new Vector3(0, 2.45f, 0), new Vector3(2.5f, 0.06f, 1.5f), NAMat.Hex(Papel[rnd.Next(Papel.Length)]));
+            }
+            // Huacales de fruta sobre el mostrador (fuera del lote estático): cada uno con otra fruta;
+            // aguantan dos o tres tiros y revientan en astillas, cáscara y pulpa
             var frutas = new GameObject("FrutasPuesto").transform;
             frutas.SetPositionAndRotation(g.transform.position, g.transform.rotation);
-            string[] fruta = { "#f77f00", "#d62828", "#fcbf49", "#6a994e" };
-            string[] pulpa = { "#ffb347", "#ff4d4d", "#ffd166", "#b5e48c" };
-            for (int i = 0; i < 6; i++)
+            int n = 2 + rnd.Next(2);
+            int primera = rnd.Next(NAFruta.Frutas.Length);
+            for (int i = 0; i < n; i++)
             {
-                int k = rnd.Next(fruta.Length);
-                NAFruta.Crear(frutas, new Vector3(-0.8f + i * 0.32f, 1.02f, (float)rnd.NextDouble() * 0.6f - 0.3f), 0.24f, NAMat.Hex(fruta[k]), NAMat.Hex(pulpa[k]));
+                float x = (i - (n - 1) / 2f) * (ancho * 0.8f / n);
+                NAFruta.Huacal(frutas, new Vector3(x, mostrador, -fondo * 0.12f), (float)rnd.NextDouble() * 16f - 8f, 0.32f,
+                    (primera + i * 2) % NAFruta.Frutas.Length, 2 + rnd.Next(2));
             }
-            if (rnd.NextDouble() < 0.6) NAFruta.Crear(frutas, new Vector3(0.7f, 1.12f, 0.25f), 0.45f, NAMat.Hex("#2d6a4f"), NAMat.Hex("#ff4d6d")); // sandía
-            // Huacales de fruta al pie del puesto: aguantan dos o tres tiros y revientan en astillas y pulpa
-            int huacales = 1 + rnd.Next(2);
-            for (int i = 0; i < huacales; i++)
-            {
-                int k = rnd.Next(fruta.Length);
-                NAFruta.Rompible(frutas, new Vector3(i == 0 ? -0.75f : 0.75f, 0f, -1.05f), rnd.Next(4) * 90f + (float)rnd.NextDouble() * 20f,
-                    "huacal", 0.42f, 0.6f, NAMat.Hex("#a8774a"), NAMat.Hex(pulpa[k]), 2 + rnd.Next(2), "golpe");
-            }
-            Obstaculo(g, new Vector3(2.2f, 1.6f, 1.2f), new Vector3(0, 0.8f, 0));
+            // El choque llega solo hasta el mostrador: los tiros pasan por encima y revientan los huacales
+            var choque = g.AddComponent<BoxCollider>(); choque.size = new Vector3(ancho, mostrador, fondo); choque.center = Vector3.up * mostrador / 2f;
+            var obs = g.AddComponent<NavMeshObstacle>(); obs.shape = NavMeshObstacleShape.Box; obs.size = new Vector3(ancho, 1.6f, fondo); obs.center = Vector3.up * 0.8f; obs.carving = true;
         }
 
         // Tumba con lápida y flores de cempasúchil
@@ -360,7 +368,7 @@ namespace NocheDeAnimas
             var rm = new System.Random(p.GetHashCode());
             if (rm.NextDouble() < 0.7)
                 NAFruta.Rompible(modelos, p + new Vector3(0.55f, 0f, 0.35f), (float)rm.NextDouble() * 360f, "maceta", 0.6f, 0.5f,
-                    NAMat.Hex("#b5562e"), NAMat.Hex("#ff9a00"), 1 + rm.Next(2), "golpe");
+                    NAMat.Hex("#b5562e"), NAMat.Hex("#ff9a00"), 1 + rm.Next(2), "barro");
             if (lucesFarol < 6 || !noche)
             {
                 var l = new GameObject("Luz").AddComponent<Light>();

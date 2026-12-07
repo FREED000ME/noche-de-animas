@@ -50,6 +50,7 @@ namespace Forja3D
 
         void Start()
         {
+            if (SinMusica) return;
             var a = Clip(ambiente); if (a) { srcAmbiente.clip = a; srcAmbiente.Play(); }
             var m = Clip(musicaCombate); if (m) { srcMusica.clip = m; srcMusica.Play(); }
         }
@@ -58,6 +59,7 @@ namespace Forja3D
 
         void Update()
         {
+            if (SinMusica) { srcAmbiente.volume = srcMusica.volume = 0f; return; }
             bool combate = Time.time < combateHasta && !Forja3DGameManager.Terminado;
             srcAmbiente.volume = Mathf.MoveTowards(srcAmbiente.volume, volumenAmbiente * (combate ? 0.5f : 1f), Time.unscaledDeltaTime * 0.4f);
             srcMusica.volume = Mathf.MoveTowards(srcMusica.volume, combate ? volumenMusica : 0f, Time.unscaledDeltaTime * (combate ? 0.8f : 0.25f));
@@ -84,8 +86,14 @@ namespace Forja3D
         }
 
         // Reproduce un efecto en una posición (null = sin posición, sonido de interfaz)
+        // Un juego puede tomar los efectos de la plantilla y sonarlos a su manera (o callarlos)
+        public static System.Action<string, Vector3?, float> Desvio;
+        // y quitar el ambiente y la música de combate de la plantilla
+        public static bool SinMusica;
+
         public static void Sonar(string nombre, Vector3? pos = null, float volumen = 1f, float variacionTono = 0.08f, float tono = 1f)
         {
+            if (Desvio != null) { Desvio(nombre, pos, volumen); return; }
             var clip = Clip(nombre);
             if (!clip) return;
             var a = Asegurar();

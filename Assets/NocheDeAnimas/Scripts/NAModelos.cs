@@ -12,6 +12,10 @@ namespace NocheDeAnimas
     {
         [Serializable] public class Entrada { public string nombre; public GameObject prefab; }
         public List<Entrada> modelos = new List<Entrada>();
+        // Materiales alternos (p. ej. huacales con otra fruta), generados al compilar
+        [Serializable] public class Variante { public string nombre; public Material material; }
+        public List<Variante> variantes = new List<Variante>();
+        static Dictionary<string, Material> tablaVariantes;
 
         static Dictionary<string, GameObject> tabla;
 
@@ -27,14 +31,40 @@ namespace NocheDeAnimas
             }
         }
 
+        public static Material Variacion(string nombre)
+        {
+            if (tablaVariantes == null)
+            {
+                tablaVariantes = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+                var r = Resources.Load<NAModelos>("NAModelos");
+                if (r) foreach (var v in r.variantes) if (v != null && v.material) tablaVariantes[v.nombre] = v.material;
+            }
+            return tablaVariantes.TryGetValue(nombre ?? "", out var m) ? m : null;
+        }
+
+        // Cambia el material de todas las piezas del modelo
+        public static void Pintar(GameObject g, Material m)
+        {
+            if (!g || !m) return;
+            foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                r.sharedMaterials = mats;
+            }
+        }
+
         public static bool Hay(string nombre) => !string.IsNullOrEmpty(nombre) && Tabla.ContainsKey(nombre);
 
+        // El prefab se instancia DENTRO de un contenedor y conserva su propia rotación y escala de importación
+        // (los FBX de Meshy traen la raíz girada -90° en X y a escala 100: sin ella quedan acostados).
+        // Todo lo demás (escala, giro, posición) se le aplica al contenedor.
         static GameObject Crudo(string nombre, Transform padre)
         {
             if (!Hay(nombre)) return null;
-            var g = Instantiate(Tabla[nombre], padre, false);
-            g.name = "Modelo_" + nombre;
-            g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.transform.localScale = Vector3.one;
+            var caja = new GameObject("Modelo_" + nombre);
+            caja.transform.SetParent(padre, false);
+            var g = Instantiate(Tabla[nombre], caja.transform, false);
             // Las colisiones las pone cada pieza del juego (cápsulas, cajas, obstáculos del NavMesh)
             foreach (var c in g.GetComponentsInChildren<Collider>(true)) { c.enabled = false; Destroy(c); }
             foreach (var r in g.GetComponentsInChildren<Renderer>(true))
@@ -42,7 +72,7 @@ namespace NocheDeAnimas
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = false;
             }
-            return g;
+            return caja;
         }
 
         // Límites del modelo en el espacio local del padre

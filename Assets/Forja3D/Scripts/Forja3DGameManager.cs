@@ -24,6 +24,7 @@ namespace Forja3D
         public static System.Func<bool> CondicionExtra;
         public static string MotivoExtra = "";
         public static string ExtraVictoria;
+        public static System.Action DerrotaPersonalizada;
         // Bloquea al jugador y a los enemigos (fin del nivel o diálogo abierto)
         public static bool Bloqueado => Terminado || Forja3DDialogue.Activo || Forja3DPergamino.Activo;
         static Forja3DGameManager inst;
@@ -198,6 +199,8 @@ namespace Forja3D
         void Perder()
         {
             Terminado = true;
+            // Un juego puede poner su propia derrota (animación y pantalla de game over)
+            if (DerrotaPersonalizada != null) { DerrotaPersonalizada(); return; }
             Forja3DAudio.Sonar("derrota", null, 0.8f, 0f);
             StartCoroutine(PergaminoDerrota());
         }

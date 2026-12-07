@@ -92,9 +92,115 @@ namespace NocheDeAnimas
         static AudioClip Clip(string n)
         {
             if (clips.TryGetValue(n, out var c) && c) return c;
-            c = Crear(n);
+            c = Cargar(n) ?? Crear(n);
             if (c) clips[n] = c;
             return c;
+        }
+
+        // ── Sonidos grabados (generados con Everygen, en Resources/Sonidos; se descargan al compilar) ──
+        // Cada pista dura varios segundos y puede repetir el efecto: se toma el primero, sin el silencio
+        // del principio, y se corta a su largo con un desvanecido.
+        static readonly Dictionary<string, float> Largo = new Dictionary<string, float>
+        {
+            ["tiro"] = 0.7f, ["escopeta"] = 1.2f, ["resortera"] = 0.45f, ["ballesta"] = 0.7f, ["clavo"] = 0.22f, ["cohete"] = 1.4f,
+            ["explosion"] = 2.6f, ["recarga"] = 0.9f, ["vacio"] = 0.3f, ["grito"] = 2.2f, ["campana"] = 3.5f, ["gemido"] = 1.8f,
+            ["mordida"] = 0.6f, ["escupitajo"] = 0.8f, ["golpe"] = 0.45f, ["recoger"] = 0.6f, ["impacto"] = 0.35f, ["poder"] = 1.6f,
+            ["construir"] = 1.6f, ["cabeza"] = 0.6f, ["llave"] = 1.2f, ["perro"] = 1.6f, ["madera"] = 1.0f, ["barro"] = 0.9f,
+            ["fruta"] = 0.6f, ["celular"] = 1.2f, ["gameover"] = 7f, ["dolor"] = 0.7f, ["puerta"] = 1.2f, ["muerte"] = 1.5f,
+            ["click"] = 0.2f, ["salto"] = 0.8f, ["pasos"] = 0.4f, ["comer"] = 10f,
+        };
+
+        static AudioClip Cargar(string n)
+        {
+            var c = Resources.Load<AudioClip>("Sonidos/" + n);
+            if (!c) return null;
+            if (!Largo.TryGetValue(n, out float max) || c.loadType != AudioClipLoadType.DecompressOnLoad) return c;
+            if (c.loadState != AudioDataLoadState.Loaded) c.LoadAudioData();
+            var datos = new float[c.samples * c.channels];
+            if (!c.GetData(datos, 0)) return c;
+            float pico = 0.0001f;
+            foreach (var x in datos) pico = Mathf.Max(pico, Mathf.Abs(x));
+            int inicio = 0;
+            for (int i = 0; i < datos.Length; i++) if (Mathf.Abs(datos[i]) > pico * 0.06f) { inicio = i; break; }
+            inicio = Mathf.Max(0, inicio - c.frequency * c.channels / 100) / c.channels * c.channels; // 10 ms antes
+            int largo = Mathf.Min(datos.Length - inicio, Mathf.RoundToInt(max * c.frequency) * c.channels);
+            if (largo <= c.channels * 32) return c;
+            var corte = new float[largo];
+            int fundido = Mathf.Max(1, largo / 6);
+            for (int i = 0; i < largo; i++)
+            {
+                float g = i > largo - fundido ? (largo - i) / (float)fundido : 1f;
+                corte[i] = datos[inicio + i] / pico * 0.95f * g;
+            }
+            var nuevo = AudioClip.Create("na_" + n, largo / c.channels, c.channels, c.frequency, false);
+            nuevo.SetData(corte, 0);
+            return nuevo;
+        }
+
+        // Interfaz con el juego en pausa (suena aunque el audio del juego esté detenido)
+        public static void SonarUI(string nombre, float volumen = 0.9f)
+        {
+            var clip = Clip(nombre);
+            if (!clip) return;
+            var a = Asegurar();
+            if (!a.ui) { a.ui = a.gameObject.AddComponent<AudioSource>(); a.ui.ignoreListenerPause = true; a.ui.spatialBlend = 0f; a.ui.playOnAwake = false; }
+            a.ui.PlayOneShot(clip, volumen);
+        }
+
+        // Ambiente y música de cada mapa (clave "01".."04", "menu"; null = silencio)
+        AudioSource ui, ambiente, musica, bucle;
+        float volAmbiente, volMusica;
+        string claveActual;
+        public static void Ambiente(string clave)
+        {
+            var a = Asegurar();
+            if (!a.ambiente)
+            {
+                a.ambiente = a.gameObject.AddComponent<AudioSource>(); a.musica = a.gameObject.AddComponent<AudioSource>(); a.bucle = a.gameObject.AddComponent<AudioSource>();
+                foreach (var s in new[] { a.ambiente, a.musica, a.bucle }) { s.loop = true; s.playOnAwake = false; s.spatialBlend = 0f; s.volume = 0f; }
+                a.musica.ignoreListenerPause = true; // la música sigue sonando bajito en la pausa (el celular)
+            }
+            if (a.bucle.isPlaying) a.bucle.Stop();
+            if (clave == a.claveActual && clave != null) return;
+            a.claveActual = clave;
+            if (clave == null) { a.volAmbiente = a.volMusica = 0f; return; }
+            var amb = Resources.Load<AudioClip>("Sonidos/ambiente_" + clave);
+            var mus = Resources.Load<AudioClip>("Sonidos/musica_" + clave);
+            a.ambiente.clip = amb; a.musica.clip = mus;
+            a.ambiente.volume = a.musica.volume = 0f;
+            if (amb) a.ambiente.Play(); if (mus) a.musica.Play();
+            a.volAmbiente = amb ? 0.5f : 0f;
+            a.volMusica = mus ? (clave == "menu" ? 0.55f : 0.26f) : 0f;
+        }
+
+        // Un sonido en bucle en un lugar (los muertos comiendo)
+        public static void Bucle(string nombre, Vector3 pos, float volumen)
+        {
+            var a = Asegurar();
+            if (!a.bucle) Ambiente(a.claveActual);
+            var clip = Clip(nombre);
+            if (!clip) return;
+            a.bucle.clip = clip; a.bucle.volume = volumen; a.bucle.Play();
+        }
+
+        void Update()
+        {
+            if (!ambiente) return;
+            float paso = Time.unscaledDeltaTime * 0.35f;
+            ambiente.volume = Mathf.MoveTowards(ambiente.volume, volAmbiente, paso);
+            musica.volume = Mathf.MoveTowards(musica.volume, volMusica * (NAPausa.Activa ? 0.5f : 1f), paso);
+        }
+
+        // Los sonidos de la plantilla (pasos, salto, dolor…) pasan por aquí; los que no tienen equivalente se callan
+        public static void DesdePlantilla(string nombre, Vector3? pos, float volumen)
+        {
+            string n = nombre switch
+            {
+                "paso" => "pasos", "esquiva" => "salto", "dolor_dante" => "dolor", "victoria" => "poder", "caida_cuerpo" => "muerte",
+                "golpe_carne" => "golpe", "impacto_suelo" => "salto", _ => nombre.StartsWith("muerte_") ? "muerte" : null,
+            };
+            if (n == null) return;
+            Sonar(n, pos, n == "pasos" ? volumen * 0.6f : volumen, n == "pasos" ? Random.Range(0.9f, 1.1f) : 1f);
         }
 
         // Pequeño sintetizador: ruido, senos y envolventes

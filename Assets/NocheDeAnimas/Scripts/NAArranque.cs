@@ -18,6 +18,9 @@ namespace NocheDeAnimas
         {
             SceneManager.sceneLoaded -= AlCargar;
             SceneManager.sceneLoaded += AlCargar;
+            // Todo el sonido es el del juego: la plantilla no pone su ambiente, su música ni sus efectos
+            Forja3DAudio.SinMusica = true;
+            Forja3DAudio.Desvio = NASonido.DesdePlantilla;
             // El selector de niveles del título muestra el nombre del mapa y el récord de oleadas
             Forja3DTitle.InfoNivel = i =>
             {
@@ -32,6 +35,8 @@ namespace NocheDeAnimas
         {
             var gm = Object.FindFirstObjectByType<Forja3DGameManager>();
             var jugador = GameObject.FindWithTag("Player");
+            // Cada mapa con su ambiente y su música; el título, la del menú
+            NASonido.Ambiente(gm && jugador && escena.name.Length >= 2 && char.IsDigit(escena.name[0]) ? escena.name.Substring(0, 2) : "menu");
             if (!gm || !jugador) return;
             try
             {
@@ -81,6 +86,7 @@ namespace NocheDeAnimas
                 gm.gameObject.AddComponent<NAMision>().Iniciar(NAMisiones.Para(escena.name));
                 gm.gameObject.AddComponent<NAHUD>();
                 gm.gameObject.AddComponent<NAPausa>();
+                gm.gameObject.AddComponent<NAMuerte>();
             }
             catch (System.Exception ex)
             {
@@ -163,8 +169,8 @@ namespace NocheDeAnimas
             var vj = tir ? tir.GetComponent<Forja3DHealth>() : null;
             if (vj && vj.Muerto)
             {
-                alfaRojo = Mathf.MoveTowards(alfaRojo, 0.78f, Time.unscaledDeltaTime * 1.5f);
-                textoMuerte.text = "TE COMIERON";
+                alfaRojo = Mathf.MoveTowards(alfaRojo, 0.35f, Time.unscaledDeltaTime * 1.5f);
+                textoMuerte.text = ""; // el GAME OVER lo pone NAMuerte
                 mira.text = ""; textoAccion.text = ""; textoRecarga.text = "";
             }
             rojo.color = new Color(0.6f, 0f, 0f, alfaRojo);

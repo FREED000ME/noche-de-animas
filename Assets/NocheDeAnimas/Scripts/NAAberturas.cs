@@ -100,7 +100,7 @@ namespace NocheDeAnimas
                 sentido = local.z < 0 ? 1f : -1f;
             }
             Aplicar(false);
-            NASonido.Sonar("recarga", Centro, 0.6f, ventana ? 0.8f : 0.55f);
+            NASonido.Sonar("puerta", Centro, 0.25f, ventana ? 1.4f : 1.2f);
         }
 
         public void Danio(int n, Vector3 desde)
@@ -117,7 +117,7 @@ namespace NocheDeAnimas
         {
             rota = true;
             Aplicar(false);
-            NASonido.Sonar("impacto", Centro, 1f, 0.6f);
+            NASonido.Sonar("puerta", Centro, 1f, ventana ? 1.15f : 0.95f);
             Forja3DFX.Polvo(Centro, 0.8f);
             var dir = transform.position - desde; dir.y = 0; dir = dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward;
             var madera = ventana ? NAMat.Hex("#3f6e8c") : NAMat.Hex("#5a3a22");

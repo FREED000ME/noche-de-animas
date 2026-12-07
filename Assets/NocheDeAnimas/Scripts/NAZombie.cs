@@ -220,6 +220,35 @@ namespace NocheDeAnimas
             colorPiel = piel;
         }
 
+        // Al final: se echa sobre el jugador caído y come
+        bool comiendo;
+        public void Comer(Vector3 victima, Vector3 lugar)
+        {
+            if (muerto) return;
+            StopAllCoroutines();
+            emergiendo = false; accion = true; comiendo = true;
+            if (agente) { if (agente.isOnNavMesh) agente.ResetPath(); agente.enabled = false; }
+            transform.position = lugar;
+            var d = victima - lugar; d.y = 0;
+            if (d.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(d);
+            if (cuerpo) cuerpo.localPosition = posCuerpo;
+            StartCoroutine(Comiendo());
+        }
+
+        IEnumerator Comiendo()
+        {
+            yield return new WaitForSeconds(Random.Range(0f, 0.4f));
+            while (true)
+            {
+                Disparador("Attack");
+                Brazos(-70f);
+                NASplash.En(transform.position + transform.forward * 0.6f + Vector3.up * 0.3f, new Color(0.45f, 0.02f, 0.02f), 3, 1.6f, 0.5f);
+                yield return new WaitForSeconds(Random.Range(0.5f, 0.9f));
+                Brazos(-20f);
+                yield return new WaitForSeconds(Random.Range(0.15f, 0.3f));
+            }
+        }
+
         void Disparador(string t) { if (anim && anim.isActiveAndEnabled) anim.SetTrigger(t); }
 
         // Sale de la tierra (lejos del jugador: no es un aviso, es cómo llegan)
@@ -259,7 +288,8 @@ namespace NocheDeAnimas
             if (Time.time > proximaVoz)
             {
                 proximaVoz = Time.time + Random.Range(5f, 11f);
-                NASonido.Sonar("gemido", Pecho, 0.35f, tipo == TipoZombie.Compadre || esJefe ? 0.7f : tipo == TipoZombie.Planidera ? 1.5f : tipo == TipoZombie.Perro ? 1.9f : 1f);
+                if (tipo == TipoZombie.Perro) NASonido.Sonar("perro", Pecho, 0.5f, Random.Range(0.9f, 1.15f));
+                else NASonido.Sonar("gemido", Pecho, 0.35f, tipo == TipoZombie.Compadre || esJefe ? 0.75f : tipo == TipoZombie.Planidera ? 1.3f : Random.Range(0.9f, 1.1f));
             }
 
             switch (tipo)
@@ -337,7 +367,15 @@ namespace NocheDeAnimas
                 // El perro galopa a 6 m/s: su árbol tiene correr (galopar) en 5.5
                 anim.SetFloat("Speed", accion ? 0f : v, 0.12f, Time.deltaTime);
                 sacudida = Mathf.MoveTowards(sacudida, 0f, Time.deltaTime * 4f);
-                cuerpo.localRotation = Quaternion.Euler(-sacudida * 14f, 0, 0);
+                if (comiendo)
+                {
+                    // Agachado sobre el cuerpo, cabeceando al morder
+                    fase += Time.deltaTime * 7f;
+                    cuerpo.localRotation = Quaternion.Euler(38f + Mathf.Sin(fase) * 8f, 0, 0);
+                    cuerpo.localPosition = posCuerpo + Vector3.down * alto * 0.22f;
+                    return;
+                }
+                cuerpo.localRotation = Quaternion.Euler(-sacudida * 12f, Mathf.Sin(sacudida * 9f) * sacudida * 10f, 0);
                 return;
             }
             fase += Time.deltaTime * (2.5f + v * 2.2f);
@@ -352,6 +390,7 @@ namespace NocheDeAnimas
             sacudida = Mathf.MoveTowards(sacudida, 0f, Time.deltaTime * 4f);
             if (!emergiendo) cuerpo.localPosition = posCuerpo + Vector3.up * Mathf.Abs(Mathf.Sin(fase)) * 0.05f * Mathf.Clamp01(v);
             cuerpo.localRotation = Quaternion.Euler(8f + sacudida * 25f, Mathf.Sin(fase * 0.5f) * 6f, Mathf.Sin(fase) * 4f * Mathf.Clamp01(v));
+            if (comiendo) { cuerpo.localRotation = Quaternion.Euler(45f + Mathf.Sin(fase * 3f) * 8f, 0, 0); cuerpo.localPosition = posCuerpo + Vector3.down * alto * 0.25f; }
         }
 
         // ───────── Ataques ─────────
@@ -489,7 +528,8 @@ namespace NocheDeAnimas
         void AlRecibir()
         {
             sacudida = 1f;
-            if (!esJefe && !accion && Random.value < 0.6f) Disparador("Hit");
+            // (Sin el trigger "Hit": el clip "golpeado" de Meshy es BeHit_FlyUp, que los deja medio tumbados.
+            //  La reacción es la sacudida del cuerpo en Animar.)
             NASonido.Sonar("impacto", Pecho, 0.6f);
         }
 
@@ -507,7 +547,7 @@ namespace NocheDeAnimas
             // Revienta: sangre oscura, trozos y una mancha en el suelo
             NASplash.En(Pecho, new Color(0.45f, 0.02f, 0.02f), esJefe ? 22 : 12, esJefe ? 6f : 4.5f, esJefe ? 2.4f : 1.3f);
             NASplash.En(Pecho, colorPiel, esJefe ? 8 : 4, 3.5f, 0f);
-            NASonido.Sonar("gemido", Pecho, 0.6f, esJefe ? 0.5f : 0.8f);
+            NASonido.Sonar(tipo == TipoZombie.Perro ? "perro" : "muerte", Pecho, 0.7f, esJefe ? 0.6f : tipo == TipoZombie.Perro ? 1.4f : 1f);
             if (esJefe)
             {
                 Forja3DFX.Temblor(0.6f, 1.2f);

@@ -42,6 +42,8 @@ namespace NocheDeAnimas
         public int Cargado => Arma != null && enCargador.TryGetValue(Arma.id, out var n) ? n : 0;
         public int Reserva => Arma != null ? reserva[(int)Arma.municion] : 0;
         public bool Recargando => recargando;
+        public float UltimoDisparo { get; private set; }
+        NAManos manos;
         public float ProgresoRecarga => recargando && Arma != null ? 1f - Mathf.Clamp01((finRecarga - Time.time) / Arma.recarga) : 0f;
         public bool Infinita => Arma != null && Arma.municion == Municion.Canicas;
         public bool Tiene(string id) { foreach (var a in armas) if (a.id == id) return true; return false; }
@@ -67,6 +69,7 @@ namespace NocheDeAnimas
             mano = new GameObject("Mano").transform;
             mano.SetParent(vista, false);
             var fl = new GameObject("Fogonazo"); fl.transform.SetParent(mano, false); fl.transform.localPosition = new Vector3(0, 0.05f, 0.75f);
+            manos = NAManos.Crear(mano, this);
             fogonazo = fl.AddComponent<Light>(); fogonazo.type = LightType.Point; fogonazo.range = 7f; fogonazo.color = new Color(1f, 0.75f, 0.35f); fogonazo.intensity = 0f;
 
             AgregarArma("resortera", false);
@@ -101,9 +104,12 @@ namespace NocheDeAnimas
 
         static int Maximo(ArmaDef a) => a.cargador * 5 + NADatos.Caja(a.municion) * 2;
 
+        public void OcultarArma() { if (vista) vista.gameObject.SetActive(false); }
+
         void MostrarModelo()
         {
             for (int i = 0; i < modelos.Count; i++) modelos[i].SetActive(i == actual);
+            if (manos && actual < modelos.Count) manos.Ajustar(modelos[actual], Arma.id);
         }
 
         void Update()
@@ -170,6 +176,7 @@ namespace NocheDeAnimas
             }
             proximoDisparo = Time.time + a.cadencia;
             enCargador[a.id] = Cargado - 1;
+            UltimoDisparo = Time.time;
 
             var cam = Camera.main ? Camera.main.transform : transform;
             var origen = cam.position;

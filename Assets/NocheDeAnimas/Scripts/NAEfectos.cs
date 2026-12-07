@@ -1,5 +1,6 @@
 // Noche de Ánimas — salpicaduras (zombies que revientan, frutas del mercado), récord de oleadas
 // y menú de pausa (continuar, reiniciar, elegir nivel, menú principal).
+using System.Collections;
 using System.Collections.Generic;
 using Forja3D;
 using UnityEngine;
@@ -90,9 +91,33 @@ namespace NocheDeAnimas
     public class NAFruta : MonoBehaviour
     {
         public static readonly List<NAFruta> Todas = new List<NAFruta>();
+
+        // Frutas de los huacales: el modelo trae naranjas; las demás se pintan cambiando el tono de la fruta
+        // en la textura al compilar (NARegistro). tono < 0 = la textura original.
+        public struct TipoFruta { public string nombre; public float tono, brillo; public string cascara, pulpa; }
+        public static readonly TipoFruta[] Frutas =
+        {
+            new TipoFruta { nombre = "naranja", tono = -1f, brillo = 1f, cascara = "#f77f00", pulpa = "#ffb347" },
+            new TipoFruta { nombre = "manzana", tono = 0.0f, brillo = 0.85f, cascara = "#c1121f", pulpa = "#f6eac2" },
+            new TipoFruta { nombre = "limon", tono = 0.27f, brillo = 0.8f, cascara = "#4f8a2b", pulpa = "#c8f07a" },
+            new TipoFruta { nombre = "mango", tono = 0.14f, brillo = 1.1f, cascara = "#f9c80e", pulpa = "#ffd23f" },
+            new TipoFruta { nombre = "uva", tono = 0.79f, brillo = 0.6f, cascara = "#5e2a7e", pulpa = "#a05aa0" },
+            new TipoFruta { nombre = "pitaya", tono = 0.9f, brillo = 0.95f, cascara = "#d6247a", pulpa = "#fbe9f2" },
+        };
+
+        // Huacal con una fruta de la lista: sobre el mostrador o en el piso
+        public static NAFruta Huacal(Transform padre, Vector3 pos, float rotY, float alto, int fruta, int vida)
+        {
+            var tf = Frutas[Mathf.Clamp(fruta, 0, Frutas.Length - 1)];
+            var f = Rompible(padre, pos, rotY, "huacal", alto, alto * 1.45f, NAMat.Hex("#a8774a"), NAMat.Hex(tf.pulpa), vida, "madera");
+            f.cascara = NAMat.Hex(tf.cascara);
+            if (tf.tono >= 0f) foreach (Transform h in f.transform) if (h.name.StartsWith("Modelo_")) NAModelos.Pintar(h.gameObject, NAModelos.Variacion("huacal_" + tf.nombre));
+            return f;
+        }
+        public Color cascara = Color.clear;
         public Color color, pulpa;
         public int vida = 1, puntos = 5;
-        public string sonido = "escupitajo";
+        public string sonido = "fruta";
         public float tamSplash = 1f;
         bool rota;
         float sacudida;
@@ -157,6 +182,7 @@ namespace NocheDeAnimas
             NASonido.Sonar(sonido, centro, 0.8f, Random.Range(1.1f, 1.5f));
             NASplash.En(centro, pulpa, Mathf.RoundToInt(9 * tamSplash), 3.5f * tamSplash, 0f);
             NASplash.En(centro, color, Mathf.RoundToInt(4 * tamSplash * tamSplash), 2.5f * tamSplash, 0.55f);
+            if (cascara.a > 0f) NASplash.En(centro + Vector3.up * 0.1f, cascara, Mathf.RoundToInt(7 * tamSplash), 3f * tamSplash, 0f);
             NAPuntos.Sumar(puntos);
             Destroy(gameObject);
         }
@@ -185,7 +211,9 @@ namespace NocheDeAnimas
     {
         public static bool Activa { get; private set; }
         GameObject panel, controles;
-        Text textoRecord;
+        Text textoRecord, reloj;
+        RectTransform celular;
+        Coroutine anim;
 
         void Awake() => Activa = false;
         void OnDestroy() { if (Activa) { Activa = false; Time.timeScale = 1f; AudioListener.pause = false; } }
@@ -203,25 +231,85 @@ namespace NocheDeAnimas
             var bp = Boton(raiz, "II", new Vector2(0.5f, 1f), new Vector2(430, -62), new Vector2(96, 96), Pausar);
             bp.GetComponentInChildren<Text>().fontSize = 44;
 
+            // El menú es el celular del protagonista: lo saca del bolsillo y las opciones están en la pantalla
             panel = new GameObject("Menu", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(raiz, false);
             var r = panel.GetComponent<RectTransform>(); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
-            panel.GetComponent<Image>().color = new Color(0.05f, 0.02f, 0.04f, 0.88f);
-            var titulo = Forja3DGameManager.Texto(panel.transform, "PAUSA", 90, TextAnchor.MiddleCenter);
-            titulo.color = new Color(1f, 0.62f, 0.2f); titulo.fontStyle = FontStyle.Bold;
-            titulo.rectTransform.anchorMin = new Vector2(0, 0.8f); titulo.rectTransform.anchorMax = new Vector2(1, 0.95f);
-            textoRecord = Forja3DGameManager.Texto(panel.transform, "", 40, TextAnchor.MiddleCenter);
-            textoRecord.supportRichText = true;
-            textoRecord.rectTransform.anchorMin = new Vector2(0, 0.68f); textoRecord.rectTransform.anchorMax = new Vector2(1, 0.8f);
+            panel.GetComponent<Image>().color = new Color(0.02f, 0.01f, 0.03f, 0.55f);
 
-            Boton(panel.transform, "CONTINUAR", new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(620, 110), Continuar);
-            Boton(panel.transform, "REINICIAR NIVEL", new Vector2(0.5f, 0.45f), Vector2.zero, new Vector2(620, 110), () => Cargar(SceneManager.GetActiveScene().buildIndex, false));
-            Boton(panel.transform, "ELEGIR NIVEL", new Vector2(0.5f, 0.32f), Vector2.zero, new Vector2(620, 110), () => Cargar(0, true));
-            Boton(panel.transform, "MENÚ PRINCIPAL", new Vector2(0.5f, 0.19f), Vector2.zero, new Vector2(620, 110), () => Cargar(0, false));
+            celular = Caja(panel.transform, "Celular", new Color(0.07f, 0.07f, 0.08f), new Vector2(0.5f, 0f), new Vector2(0, 0), new Vector2(600, 1060));
+            celular.pivot = new Vector2(0.5f, 0f);
+            var borde = celular.gameObject.AddComponent<Outline>(); borde.effectColor = new Color(0.55f, 0.55f, 0.6f); borde.effectDistance = new Vector2(5, -5);
+            // Pantalla
+            var pantalla = Caja(celular, "Pantalla", new Color(0.11f, 0.05f, 0.14f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(548, 990));
+            // Fondo de pantalla: papel picado y cempasúchil
+            string[] papel = { "#e63946", "#f4a261", "#2a9d8f", "#9b5de5", "#ffbe0b", "#ff006e" };
+            for (int i = 0; i < 6; i++)
+                Caja(pantalla, "Papel", NAMat.Hex(papel[i]) * new Color(1, 1, 1, 0.75f), new Vector2((i + 0.5f) / 6f, 1f), new Vector2(0, -88), new Vector2(84, 52));
+            for (int i = 0; i < 5; i++)
+                Caja(pantalla, "Flor", new Color(1f, 0.55f, 0f, 0.13f), new Vector2(Random.Range(0.1f, 0.9f), Random.Range(0.05f, 0.4f)), Vector2.zero, Vector2.one * Random.Range(70f, 150f)).localRotation = Quaternion.Euler(0, 0, 45);
+            // Barra de estado y cámara
+            Caja(celular, "Camara", Color.black, new Vector2(0.5f, 1f), new Vector2(0, -26), new Vector2(120, 26));
+            reloj = Forja3DGameManager.Texto(pantalla, "", 26, TextAnchor.UpperLeft);
+            reloj.rectTransform.anchorMin = new Vector2(0.05f, 0.94f); reloj.rectTransform.anchorMax = new Vector2(0.95f, 0.995f);
+            var titulo = Forja3DGameManager.Texto(pantalla, "PAUSA", 76, TextAnchor.MiddleCenter);
+            titulo.color = new Color(1f, 0.62f, 0.2f); titulo.fontStyle = FontStyle.Bold;
+            titulo.rectTransform.anchorMin = new Vector2(0, 0.74f); titulo.rectTransform.anchorMax = new Vector2(1, 0.86f);
+            textoRecord = Forja3DGameManager.Texto(pantalla, "", 30, TextAnchor.MiddleCenter);
+            textoRecord.supportRichText = true;
+            textoRecord.rectTransform.anchorMin = new Vector2(0.04f, 0.63f); textoRecord.rectTransform.anchorMax = new Vector2(0.96f, 0.75f);
+
+            AppBoton(pantalla, "CONTINUAR", 0.53f, Continuar);
+            AppBoton(pantalla, "REINICIAR NIVEL", 0.40f, () => Cargar(SceneManager.GetActiveScene().buildIndex, false));
+            AppBoton(pantalla, "ELEGIR NIVEL", 0.27f, () => Cargar(0, true));
+            AppBoton(pantalla, "MENÚ PRINCIPAL", 0.14f, () => Cargar(0, false));
+            Caja(pantalla, "Inicio", new Color(1, 1, 1, 0.6f), new Vector2(0.5f, 0f), new Vector2(0, 22), new Vector2(170, 8));
+
+            // La mano que lo sostiene: pulgar sobre el borde izquierdo y dedos asomando a la derecha
+            var piel = NAMat.Hex("#b07a50");
+            var palma = Caja(celular, "Palma", piel, new Vector2(0f, 0f), new Vector2(-30, 120), new Vector2(170, 330)); palma.localRotation = Quaternion.Euler(0, 0, -18);
+            var pulgar = Caja(celular, "Pulgar", piel, new Vector2(0f, 0f), new Vector2(40, 330), new Vector2(70, 210)); pulgar.localRotation = Quaternion.Euler(0, 0, -38);
+            Caja(pulgar, "Una", NAMat.Hex("#d9a48a"), new Vector2(0.5f, 1f), new Vector2(0, -28), new Vector2(48, 44));
+            for (int i = 0; i < 3; i++) Caja(celular, "Dedo", Color.Lerp(piel, Color.black, i * 0.05f), new Vector2(1f, 0f), new Vector2(18, 170 + i * 92), new Vector2(64, 78));
+            var manga = Caja(palma, "Manga", NAMat.Hex("#5b2620"), new Vector2(0.5f, 0f), new Vector2(0, -60), new Vector2(230, 170));
+            manga.SetAsFirstSibling();
             panel.SetActive(false);
         }
 
-        static RectTransform Boton(Transform padre, string texto, Vector2 ancla, Vector2 pos, Vector2 tam, UnityEngine.Events.UnityAction accion)
+        static RectTransform Caja(Transform padre, string nombre, Color color, Vector2 ancla, Vector2 pos, Vector2 tam)
+        {
+            var g = new GameObject(nombre, typeof(RectTransform), typeof(Image));
+            g.transform.SetParent(padre, false);
+            var r = g.GetComponent<RectTransform>(); r.anchorMin = r.anchorMax = ancla; r.anchoredPosition = pos; r.sizeDelta = tam;
+            var im = g.GetComponent<Image>(); im.color = color; im.raycastTarget = false;
+            return r;
+        }
+
+        static void AppBoton(Transform pantalla, string texto, float y, UnityEngine.Events.UnityAction accion)
+        {
+            var b = Boton(pantalla, texto, new Vector2(0.5f, y), Vector2.zero, new Vector2(470, 104), () => { NASonido.SonarUI("click"); accion(); });
+            b.GetComponent<Image>().color = new Color(0.2f, 0.09f, 0.22f, 0.95f);
+            b.GetComponentInChildren<Text>().fontSize = 38;
+        }
+
+        // Sacar el celular del bolsillo (con el juego en pausa: tiempo sin escalar)
+        IEnumerator Sacar(bool sacar)
+        {
+            float y0 = sacar ? -1150f : celular.anchoredPosition.y, y1 = sacar ? 10f : -1150f;
+            float g0 = sacar ? -16f : -3f, g1 = sacar ? -3f : 12f;
+            for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / (sacar ? 0.38f : 0.25f))
+            {
+                float e = sacar ? 1f + 2.2f * Mathf.Pow(t - 1f, 3) + 1.2f * Mathf.Pow(t - 1f, 2) : t * t;
+                celular.anchoredPosition = new Vector2(sacar ? Mathf.Lerp(160f, 0f, e) : 0f, Mathf.LerpUnclamped(y0, y1, e));
+                celular.localRotation = Quaternion.Euler(0, 0, Mathf.LerpUnclamped(g0, g1, e));
+                yield return null;
+            }
+            celular.anchoredPosition = new Vector2(0, y1); celular.localRotation = Quaternion.Euler(0, 0, g1);
+            if (!sacar) panel.SetActive(false);
+            anim = null;
+        }
+
+        public static RectTransform Boton(Transform padre, string texto, Vector2 ancla, Vector2 pos, Vector2 tam, UnityEngine.Events.UnityAction accion)
         {
             var go = new GameObject(texto, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(padre, false);
@@ -250,7 +338,12 @@ namespace NocheDeAnimas
             var esc = SceneManager.GetActiveScene().name;
             var o = NAOleadas.Inst;
             textoRecord.text = $"{NAMapas.Titulo(esc)}\n<color=#ffb347>Oleada {(o ? o.Oleada : 0)}  ·  Récord: {NARecord.De(esc)} oleadas</color>";
+            reloj.text = System.DateTime.Now.ToString("HH:mm") + "<size=22>                              4G  " + (SystemInfo.batteryLevel < 0f ? 87 : Mathf.Clamp(Mathf.RoundToInt(SystemInfo.batteryLevel * 100f), 1, 100)) + "%</size>";
+            reloj.supportRichText = true;
             panel.SetActive(true);
+            NASonido.SonarUI("celular");
+            if (anim != null) StopCoroutine(anim);
+            anim = StartCoroutine(Sacar(true));
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
         }
 
@@ -261,7 +354,8 @@ namespace NocheDeAnimas
             Time.timeScale = 1f;
             AudioListener.pause = false;
             if (controles) controles.SetActive(true);
-            panel.SetActive(false);
+            if (anim != null) StopCoroutine(anim);
+            anim = StartCoroutine(Sacar(false));
         }
 
         void Cargar(int indice, bool selector)

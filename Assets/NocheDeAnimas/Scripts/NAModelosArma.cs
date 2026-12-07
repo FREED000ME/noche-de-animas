@@ -20,7 +20,8 @@ namespace NocheDeAnimas
             var raiz = new GameObject("Arma_" + id).transform;
             raiz.SetParent(mano, false);
             // Primero el modelo de Meshy (si se importó); si no, el armado con piezas
-            if (Largos.TryGetValue(id, out float largo) && NAModelos.Arma(id, raiz, largo)) return raiz.gameObject;
+            if (id == "resortera" && Horqueta(raiz)) return raiz.gameObject;
+            if (id != "resortera" && Largos.TryGetValue(id, out float largo) && NAModelos.Arma(id, raiz, largo)) return raiz.gameObject;
             switch (id)
             {
                 case "resortera": Resortera(raiz); break;
@@ -31,6 +32,18 @@ namespace NocheDeAnimas
                 case "cohetero": Cohetero(raiz); break;
             }
             return raiz.gameObject;
+        }
+
+        // La resortera se sostiene de pie al frente, al centro de la vista, con la horqueta hacia arriba
+        static bool Horqueta(Transform raiz)
+        {
+            var m = NAModelos.Instanciar("resortera", raiz, 0.2f);
+            if (!m) return false;
+            var b = NAModelos.Limites(m, raiz);
+            if (b.size.z > b.size.x) { m.transform.localRotation = Quaternion.Euler(0, 90, 0) * m.transform.localRotation; b = NAModelos.Limites(m, raiz); }
+            m.transform.localPosition += new Vector3(-0.17f - b.center.x, -0.02f - b.center.y, 0.32f - b.center.z);
+            foreach (var r in m.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return true;
         }
 
         static Transform P(PrimitiveType t, Transform r, Vector3 pos, Vector3 esc, Color c, Vector3 rot = default) => NAMat.Pieza(t, r, pos, esc, c, rot);

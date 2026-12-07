@@ -62,6 +62,7 @@ public static class Forja3DBuild
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Forja3DImporter.PrepararTodo();
             // Noche de Ánimas: lista de prefabs para crear zombies, armas y escenario en tiempo de juego
+            NocheDeAnimas.EditorTools.NASonidosEditor.Descargar();
             NocheDeAnimas.EditorTools.NARegistro.Generar();
 
             Debug.Log("[Forja3D] 2/3 Construyendo niveles…");
